@@ -1,51 +1,18 @@
 
-# Starts PostgreSQL (and optionally the API) for local development.
-#
-# docker compose up -d db       -> Database only
-# docker compose up --build     -> Database + API in containers
-
 services:
-  db:
-    image: postgres:16-alpine
-    container_name: foundry-db
-    restart: unless-stopped
-
-    environment:
-      POSTGRES_DB: foundry
-      POSTGRES_USER: foundry
-      POSTGRES_PASSWORD: foundry
-
-    ports:
-      - "5432:5432"
-
-    volumes:
-      - foundry-pgdata:/var/lib/postgresql/data
-
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U foundry -d foundry"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   api:
     build: .
     container_name: foundry-api
     restart: unless-stopped
 
-    depends_on:
-      db:
-        condition: service_healthy
-
     environment:
-      DB_URL: jdbc:postgresql://db:5432/foundry
-      DB_USER: foundry
-      DB_PASSWORD: foundry
+      DB_URL: ${DB_URL}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
       SERVER_PORT: "8080"
-      JWT_SECRET: ${JWT_SECRET:-change-me-please-use-a-long-random-secret-key-123456}
+      JWT_SECRET: ${JWT_SECRET}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:5174,http://localhost:3000}
+      SEED_DATA: "false"
 
     ports:
       - "8080:8080"
-
-volumes:
-  foundry-pgdata:
