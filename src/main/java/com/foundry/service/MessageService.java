@@ -19,43 +19,77 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final ItemRepository itemRepository;
 
-    public MessageService(MessageRepository messageRepository, ItemRepository itemRepository) {
+    public MessageService(
+            MessageRepository messageRepository,
+            ItemRepository itemRepository
+    ) {
         this.messageRepository = messageRepository;
         this.itemRepository = itemRepository;
     }
 
-    /** Sends a message/claim on a notice. {@code sender} is null for guests. */
     @Transactional
-    public MessageResponse send(Long itemId, AuthUser sender, MessageRequest request) {
+    public MessageResponse send(
+            Long itemId,
+            AuthUser sender,
+            MessageRequest request
+    ) {
         Item item = itemRepository.findById(itemId)
-                .orElseThrow(() -> ApiException.notFound("Notice " + itemId + " was not found."));
+                .orElseThrow(() ->
+                        ApiException.notFound("Notice " + itemId + " was not found."));
 
         if (item.getStatus() == ItemStatus.RESOLVED) {
             throw ApiException.conflict("This notice has already been resolved.");
         }
+
+        Long recipientUserId = item.getOwner().getId();
+
+        // The item owner is replying to a signed-in person who contacted them.
         if (sender != null && item.getOwner().getId().equals(sender.id())) {
-            throw ApiException.badRequest("You can't send a message on your own notice.");
+            recipientUserId = request.recipientUserId();
+
+            if (recipientUserId == null) {
+                throw ApiException.badRequest(
+                        "Choose a signed-in sender to reply to."
+                );
+            }
+
+            if (!messageRepository.existsByItemIdAndFromUserId(
+                    itemId,
+                    recipientUserId
+            )) {
+                throw ApiException.forbidden(
+                        "You can reply only to someone who contacted you about this notice."
+                );
+            }
         }
 
         Message saved = messageRepository.save(new Message(
                 item,
                 sender == null ? null : sender.id(),
+                recipientUserId,
                 request.fromName().trim(),
                 request.fromContact().trim(),
-                request.text().trim()));
+                request.text().trim()
+        ));
+
         return MessageResponse.from(saved, itemId);
     }
 
-    /** Only the person who posted the notice may read the messages left on it. */
     @Transactional(readOnly = true)
-    public List<MessageResponse> listForOwner(Long itemId, AuthUser principal) {
+    public List<MessageResponse> listForOwner(
+            Long itemId,
+            AuthUser principal
+    ) {
         Item item = itemRepository.findById(itemId)
-                .orElseThrow(() -> ApiException.notFound("Notice " + itemId + " was not found."));
-        if (!item.getOwner().getId().equals(principal.id())) {
-            throw ApiException.forbidden("Only the person who posted this notice can read its messages.");
-        }
-        return messageRepository.findByItemIdOrderByCreatedAtAsc(itemId).stream()
-                .map(m -> MessageResponse.from(m, itemId))
+                .orElseThrow(() ->
+                        ApiException.notFound("Notice " + itemId + " was not found."));
+
+        List<Message> messages = item.getOwner().getId().equals(principal.id())
+                ? messageRepository.findByItemIdOrderByCreatedAtAsc(itemId)
+                : messageRepository.findThreadForParticipant(itemId, principal.id());
+
+        return messages.stream()
+                .map(message -> MessageResponse.from(message, itemId))
                 .toList();
     }
 }

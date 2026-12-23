@@ -5,10 +5,6 @@ import java.time.Instant;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
-/**
- * A message / claim left on a notice. Anyone can send one, signed in or not,
- * so the sender's contact details are stored on the row itself.
- */
 @Entity
 @Table(name = "messages", indexes = @Index(name = "idx_messages_item", columnList = "item_id"))
 public class Message {
@@ -22,9 +18,11 @@ public class Message {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private Item item;
 
-    /** Null when the sender was not signed in. */
     @Column(name = "from_user_id")
     private Long fromUserId;
+
+    @Column(name = "to_user_id")
+    private Long toUserId;
 
     @Column(name = "from_name", nullable = false, length = 100)
     private String fromName;
@@ -38,13 +36,19 @@ public class Message {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    protected Message() {
-        // required by JPA
-    }
+    protected Message() {}
 
-    public Message(Item item, Long fromUserId, String fromName, String fromContact, String text) {
+    public Message(
+            Item item,
+            Long fromUserId,
+            Long toUserId,
+            String fromName,
+            String fromContact,
+            String text
+    ) {
         this.item = item;
         this.fromUserId = fromUserId;
+        this.toUserId = toUserId;
         this.fromName = fromName;
         this.fromContact = fromContact;
         this.text = text;
@@ -58,6 +62,7 @@ public class Message {
     public Long getId() { return id; }
     public Item getItem() { return item; }
     public Long getFromUserId() { return fromUserId; }
+    public Long getToUserId() { return toUserId; }
     public String getFromName() { return fromName; }
     public String getFromContact() { return fromContact; }
     public String getText() { return text; }

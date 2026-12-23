@@ -86,9 +86,12 @@ public class ItemController {
         itemService.delete(id, user);
     }
 
-    /** Owner-only inbox for a notice. */
+    /** Owners see their inbox; signed-in senders see their own thread. */
     @GetMapping("/{id}/messages")
-    public List<MessageResponse> messages(@PathVariable Long id, @AuthenticationPrincipal AuthUser user) {
+    public List<MessageResponse> messages(
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthUser user
+    ) {
         return messageService.listForOwner(id, user);
     }
 
